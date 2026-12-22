@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Christmas Cipher</title>
+<style>
+  :root { color-scheme: dark; --bg:#111318; --panel:#1b1e26; --muted:#9da3b2; --gold:#e6bd70; --line:#343946; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; background:radial-gradient(ellipse at top,#252936 0%,var(--bg) 58%); color:#f4f1eb; font-family:Georgia,"Times New Roman",serif; }
+  main { width:min(760px,100%); }
+  .eyebrow { color:var(--gold); text-transform:uppercase; letter-spacing:.22em; font:600 11px/1.4 system-ui,sans-serif; text-align:center; }
+  h1 { margin:12px 0 8px; text-align:center; font-size:clamp(30px,6vw,46px); font-weight:normal; }
+  .intro { text-align:center; color:var(--muted); font:14px/1.6 system-ui,sans-serif; margin:0 auto 28px; max-width:490px; }
+  .card { background:rgba(27,30,38,.94); border:1px solid var(--line); border-radius:18px; padding:clamp(20px,5vw,38px); box-shadow:0 20px 70px #0006; }
+  .quote { display:flex; flex-wrap:wrap; justify-content:center; gap:9px 13px; min-height:120px; align-content:center; padding:12px 0 25px; }
+  .word { display:inline-flex; gap:3px; align-items:flex-end; }
+  .letter { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; width:clamp(22px,5.5vw,34px); height:54px; border:0; border-bottom:2px solid #687080; background:transparent; color:#f7f3e9; cursor:pointer; padding:0 0 5px; }
+  .letter .cipher { color:#9299a8; font:600 10px/1 system-ui,sans-serif; }
+  .letter .guess { min-height:23px; color:#f7f3e9; font:600 clamp(17px,4vw,24px)/1 system-ui,sans-serif; }
+  .letter:hover,.letter.selected { border-color:var(--gold); }
+  .letter.selected .cipher { color:var(--gold); }
+  .letter.solved { border-color:var(--gold); }
+  .letter.solved .guess { color:#fff; }
+  .punct { font:600 24px system-ui,sans-serif; padding:0 2px 6px; }
+  .dash { font:600 22px system-ui,sans-serif; padding:0 1px 7px; }
+  .status { text-align:center; color:var(--muted); font:12px system-ui,sans-serif; min-height:18px; margin-bottom:20px; }
+  .entry { border-top:1px solid var(--line); padding-top:22px; }
+  .entry-label { text-align:center; color:var(--muted); font:11px system-ui,sans-serif; letter-spacing:.14em; text-transform:uppercase; margin-bottom:12px; }
+  .selected-display { text-align:center; min-height:25px; font:14px system-ui,sans-serif; margin-bottom:13px; }
+  .selected-display strong { color:var(--gold); font-size:19px; margin:0 5px; }
+  .alphabet { display:grid; grid-template-columns:repeat(13,minmax(0,1fr)); gap:6px; }
+  .key { aspect-ratio:1; border:1px solid var(--line); border-radius:7px; background:#252a35; color:#eee; font:600 13px system-ui,sans-serif; cursor:pointer; }
+  .key:hover:not(:disabled) { border-color:var(--gold); color:var(--gold); }
+  .key:disabled { opacity:.2; cursor:not-allowed; text-decoration:line-through; }
+  .actions { display:flex; justify-content:center; gap:10px; margin-top:20px; flex-wrap:wrap; }
+  .action { border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--muted); padding:9px 16px; cursor:pointer; font:12px system-ui,sans-serif; }
+  .action:hover { color:#fff; border-color:#747d8e; }
+  .win { display:none; margin-top:20px; text-align:center; color:var(--gold); font-size:21px; line-height:1.5; }
+  .win.show { display:block; }
+  .foot { text-align:center; color:#747b89; font:11px system-ui,sans-serif; margin-top:18px; }
+  @media(max-width:600px) {
+    body { padding:16px 12px; place-items:start center; }
+    main { margin:auto 0; }
+    .card { padding:20px 12px; border-radius:14px; }
+    .quote { gap:10px 8px; padding:10px 0 22px; }
+    .word { gap:2px; }
+    .letter { width:clamp(20px,6.2vw,29px); height:48px; }
+    .letter .cipher { font-size:9px; }
+    .letter .guess { font-size:20px; min-height:20px; }
+    .alphabet { grid-template-columns:repeat(7,minmax(0,1fr)); gap:7px; max-width:390px; margin:0 auto; }
+    .key { min-height:39px; font-size:14px; border-radius:7px; }
+    .actions { gap:8px; }
+    .action { padding:9px 12px; }
+  }
+  @media(min-width:601px) and (max-width:760px) {
+    .alphabet { grid-template-columns:repeat(9,minmax(0,1fr)); max-width:460px; margin:0 auto; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Smá AI Slop á jólunum</div>
+  <h1>Hvað færðu í jólagjöf?</h1>
+  <p class="intro">Góð spurning, reyndu að komast að því. Þú ættir að þekkja reglurnar.</p>
+  <section class="card">
+    <div id="quote" class="quote" aria-label="Encrypted message"></div>
+    <div id="status" class="status">Choose any encrypted letter to begin.</div>
+    <div class="entry">
+      <div class="entry-label">Your letter substitution</div>
+      <div id="selectedDisplay" class="selected-display">Select a letter in the message above.</div>
+      <div id="alphabet" class="alphabet" aria-label="Choose the decoded letter"></div>
+    </div>
+    <div class="actions">
+      <button class="action" id="clear">Clear selected letter</button>
+      <button class="action" id="reset">Start over</button>
+    </div>
+    <div id="win" class="win" role="status">Gleðileg jól!<br><span style="font-size:16px;color:#f4f1eb">Frá Kool &amp; The Gang<br>Tími: <span id="time"></span></span></div>
+  </section>
+  <div class="foot">Every guess fills in all matching letters throughout the message.</div>
+</main>
+<script>
+(() => {
+  // A fixed monoalphabetic substitution. The same cipher letter always means the same answer.
+  const answer = "CLAIR OBSCUR EXPEDITION THIRTY-THREE";
+  const cipherAlphabet = "QWERTYUIOPASDFGHJKLZXCVBNM";
+  const plainAlphabet  = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const encode = Object.fromEntries([...plainAlphabet].map((ch, i) => [ch, cipherAlphabet[i]]));
+  const decode = {};
+  for (const [plain, cipher] of Object.entries(encode)) decode[cipher] = plain;
+
+  const encrypted = [...answer].map(ch => encode[ch] || ch).join("");
+  const guesses = {};
+  let selected = null;
+  let startTime = Date.now();
+  let finalTime = null;
+
+  function formatTime(ms) {
+    const total = Math.floor(ms / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor(total / 60) % 60;
+    const s = String(total % 60).padStart(2, "0");
+    return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+  }
+
+  const quote = document.getElementById("quote");
+  const alphabet = document.getElementById("alphabet");
+  const status = document.getElementById("status");
+  const selectedDisplay = document.getElementById("selectedDisplay");
+  const win = document.getElementById("win");
+
+  function render() {
+    quote.innerHTML = "";
+    const words = encrypted.split(" ");
+    words.forEach((word, wi) => {
+      const wordEl = document.createElement("span");
+      wordEl.className = "word";
+      [...word].forEach(ch => {
+        if (ch === "-") {
+          const dash = document.createElement("span");
+          dash.className = "dash";
+          dash.textContent = "–";
+          wordEl.appendChild(dash);
+          return;
+        }
+        const button = document.createElement("button");
+        button.className = "letter" + (selected === ch ? " selected" : "") + (guesses[ch] ? " solved" : "");
+        const cipherLabel = document.createElement("span");
+        cipherLabel.className = "cipher";
+        cipherLabel.textContent = ch;
+        const guessLabel = document.createElement("span");
+        guessLabel.className = "guess";
+        guessLabel.textContent = guesses[ch] || "\u00a0";
+        button.append(cipherLabel, guessLabel);
+        button.setAttribute("aria-label", `Encrypted ${ch}, decoded ${guesses[ch] || "unknown"}`);
+        button.addEventListener("click", () => { selected = ch; render(); });
+        wordEl.appendChild(button);
+      });
+      quote.appendChild(wordEl);
+      if (wi < words.length - 1) quote.appendChild(document.createTextNode(" "));
+    });
+
+    alphabet.innerHTML = "";
+    for (const letter of plainAlphabet) {
+      const key = document.createElement("button");
+      key.className = "key";
+      key.textContent = letter;
+      const usedByOther = Object.entries(guesses).some(([cipher, plain]) => plain === letter && cipher !== selected);
+      key.disabled = usedByOther;
+      key.addEventListener("click", () => {
+        if (!selected) return;
+        guesses[selected] = letter;
+        selected = null;
+        render();
+      });
+      alphabet.appendChild(key);
+    }
+
+    selectedDisplay.innerHTML = selected
+      ? `Encrypted letter <strong>${selected}</strong> becomes…`
+      : "Select a letter in the message above.";
+    const count = Object.keys(guesses).length;
+    status.textContent = `${count} of ${new Set([...encrypted].filter(ch => /[A-Z]/.test(ch))).size} letters decoded`;
+    const complete = [...answer].every((ch, i) => !/[A-Z]/.test(ch) || guesses[encrypted[i]] === ch);
+    if (complete && finalTime === null) {
+      finalTime = Date.now() - startTime;
+      document.getElementById("time").textContent = formatTime(finalTime);
+    }
+    win.classList.toggle("show", complete);
+    if (complete) status.textContent = "Message decoded.";
+  }
+
+  document.getElementById("clear").addEventListener("click", () => {
+    if (selected) delete guesses[selected];
+    selected = null;
+    render();
+  });
+  document.getElementById("reset").addEventListener("click", () => {
+    for (const key of Object.keys(guesses)) delete guesses[key];
+    selected = null;
+    startTime = Date.now();
+    finalTime = null;
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
